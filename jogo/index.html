@@ -14,15 +14,14 @@
   <body>
     <div id="jogo">
       <header id="hud">
-        <p id="fase">Fase 1</p>
+        <p id="fase">Mapa</p>
         <p id="cristais-fase">Cristais 0/0</p>
         <p id="cristais-total">Total 0</p>
-        <button type="button" id="upgrade" hidden>Pulo+</button>
         <button type="button" id="pausa">Pausa</button>
       </header>
 
       <div id="palco">
-        <canvas id="tela" width="360" height="420" aria-label="Área do jogo"></canvas>
+        <canvas id="tela" width="360" height="420" aria-label="Mapa do jogo"></canvas>
         <p id="aviso" role="status"></p>
         <div id="pausa-tela" hidden>
           <p>Pausado</p>
@@ -30,15 +29,16 @@
           <button type="button" id="recomecar">Recomeçar</button>
         </div>
         <div id="fim-tela" hidden>
-          <p id="fim-texto">Você venceu</p>
+          <p id="fim-texto">Você saiu</p>
           <button type="button" id="recomecar-fim">Recomeçar</button>
         </div>
       </div>
 
       <div id="controles">
-        <button type="button" id="esq" aria-label="Andar para a esquerda">◀</button>
-        <button type="button" id="dir" aria-label="Andar para a direita">▶</button>
-        <button type="button" id="pular">Pular</button>
+        <button type="button" id="cima" aria-label="Andar para cima">Cima</button>
+        <button type="button" id="esq" aria-label="Andar para a esquerda">Esquerda</button>
+        <button type="button" id="dir" aria-label="Andar para a direita">Direita</button>
+        <button type="button" id="baixo" aria-label="Andar para baixo">Baixo</button>
       </div>
     </div>
     <script src="game.js"></script>

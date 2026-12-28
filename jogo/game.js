@@ -1,81 +1,54 @@
 (() => {
-  const TILE = 36;
-  const VIEW_W = 360;
-  const VIEW_H = 420;
-  const GRAVITY = 2100;
-  const MOVE_SPEED = 250;
-  const JUMP_SPEED = 880;
-  const JUMP_SPEED_UP = 980;
-  const UPGRADE_COST = 3;
-  const COYOTE = 0.09;
-  const JUMP_BUFFER = 0.12;
+  const TILE = 32;
+  let VIEW_W = 360;
+  let VIEW_H = 420;
+  const SPEED = 132;
+  const NEED = 5;
 
   const canvas = document.getElementById("tela");
   const ctx = canvas.getContext("2d");
   const hudFase = document.getElementById("fase");
-  const hudCristaisFase = document.getElementById("cristais-fase");
+  const hudCristais = document.getElementById("cristais-fase");
   const hudTotal = document.getElementById("cristais-total");
   const avisoEl = document.getElementById("aviso");
-  const upgradeBtn = document.getElementById("upgrade");
-  const pausaBtn = document.getElementById("pausa");
   const pausaTela = document.getElementById("pausa-tela");
   const fimTela = document.getElementById("fim-tela");
-  const fimTexto = document.getElementById("fim-texto");
 
-  const keys = { left: false, right: false, jump: false };
-  const touch = { left: false, right: false, jump: false };
+  const keys = { up: false, down: false, left: false, right: false };
+  const touch = { up: false, down: false, left: false, right: false };
 
-  const FASES = [
-    [
-      "................................",
-      "................................",
-      "................................",
-      "................................",
-      "..................C.............",
-      ".............#######............",
-      "................................",
-      ".........C.................C....",
-      ".....#######.........#######....",
-      "................................",
-      "................................",
-      "..P...........................D.",
-      "#################...############",
-      "#################...############",
-    ],
-    [
-      "....................................",
-      "....................................",
-      "....................................",
-      "....................................",
-      ".........................C..........",
-      "....................#######.........",
-      "....................................",
-      ".................C..................",
-      "............#######.................",
-      "....................................",
-      ".........C.............S............",
-      ".....#######.........#######........",
-      "....................................",
-      "....................................",
-      "..P...............................D.",
-      "############...#############...#####",
-      "############...#############...#####",
-    ],
+  const MAPA = [
+    "################################",
+    "#P....C......#.................#",
+    "#............#....C............#",
+    "#...####.....#.................#",
+    "#...#........#......O..........#",
+    "#...#........#####....####.....#",
+    "#...#............#....#........#",
+    "#...####.........#....#...C....#",
+    "#................#....#........#",
+    "#..O.............#....#####....#",
+    "#................#.............#",
+    "#######.##################.....#",
+    "#..............................#",
+    "#....C..........C..............#",
+    "#..............................#",
+    "#..........O...................#",
+    "#......................C.......#",
+    "#..............................#",
+    "#...C........................D.#",
+    "################################",
   ];
 
   const imagens = {};
   let audioCtx = null;
-  let faseIndex = 0;
-  let mapa = [];
-  let solidos = [];
+  let paredes = [];
+  let buracos = [];
   let cristais = [];
-  let espinhos = [];
-  let porta = { x: 0, y: 0 };
-  let totalCristaisFase = 0;
-  let cristaisFase = 0;
-  let carteira = 0;
-  let cristaisDaTentativa = 0;
-  let upgradeComprado = false;
+  let porta = { x: 0, y: 0, w: TILE, h: TILE };
+  let spawn = { x: 0, y: 0 };
+  let coletados = 0;
+  let totalFarmado = 0;
   let pausado = false;
   let venceu = false;
   let mensagemTrava = 0;
@@ -85,21 +58,10 @@
   let tempo = 0;
   let ultimo = 0;
   let particulas = [];
-  let brilhoColeta = 0;
+  let face = 1;
+  let andando = false;
 
-  const jogador = {
-    x: 0,
-    y: 0,
-    w: 22,
-    h: 32,
-    vx: 0,
-    vy: 0,
-    noChao: false,
-    coyote: 0,
-    buffer: 0,
-    face: 1,
-    anim: 0,
-  };
+  const jogador = { x: 0, y: 0, w: 20, h: 20 };
 
   function carregar(nome, src) {
     return new Promise((resolve, reject) => {
@@ -137,213 +99,137 @@
     if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
   }
 
-  function somPulo() {
-    beep(340, 0.08, "square", 0.04);
-    beep(520, 0.1, "square", 0.03);
-  }
-
-  function somCristal() {
-    beep(740, 0.07, "triangle", 0.05);
-    beep(980, 0.12, "triangle", 0.04);
-  }
-
-  function somFase() {
-    beep(523, 0.1, "square", 0.04);
-    setTimeout(() => beep(659, 0.1, "square", 0.04), 90);
-    setTimeout(() => beep(784, 0.16, "square", 0.045), 180);
-  }
-
   function mostrarAviso(texto, segundos) {
     avisoEl.textContent = texto;
     mensagemTrava = segundos;
   }
 
+  function saidaAberta() {
+    return coletados >= NEED;
+  }
+
   function atualizarHud() {
-    hudFase.textContent = "Fase " + (faseIndex + 1);
-    hudCristaisFase.textContent = "Cristais " + cristaisFase + "/" + totalCristaisFase;
-    hudTotal.textContent = "Total " + carteira;
-    const podeComprar = !upgradeComprado && carteira >= UPGRADE_COST && !venceu;
-    upgradeBtn.hidden = !podeComprar;
+    hudFase.textContent = "Mapa";
+    hudCristais.textContent = "Cristais " + coletados + "/" + NEED;
+    hudTotal.textContent = "Total " + totalFarmado;
   }
 
-  function tileEm(col, row) {
-    if (row < 0 || row >= mapa.length || col < 0 || col >= mapa[0].length) return "#";
-    return mapa[row][col];
-  }
-
-  function carregarFase(indice, manterCarteira) {
-    faseIndex = indice;
-    mapa = FASES[indice].map((linha) => linha.split(""));
-    solidos = [];
+  function montarMapa() {
+    paredes = [];
+    buracos = [];
     cristais = [];
-    espinhos = [];
-    totalCristaisFase = 0;
-    cristaisFase = 0;
-    cristaisDaTentativa = 0;
-    particulas = [];
-    brilhoColeta = 0;
-    if (!manterCarteira) carteira = 0;
-
-    for (let row = 0; row < mapa.length; row++) {
-      for (let col = 0; col < mapa[row].length; col++) {
-        const cel = mapa[row][col];
+    coletados = 0;
+    for (let row = 0; row < MAPA.length; row++) {
+      if (MAPA[row].length !== MAPA[0].length) throw new Error("Mapa irregular");
+      for (let col = 0; col < MAPA[row].length; col++) {
+        const cel = MAPA[row][col];
         const x = col * TILE;
         const y = row * TILE;
-        if (cel === "#") solidos.push({ x, y, w: TILE, h: TILE });
-        if (cel === "C") {
-          cristais.push({ x: x + 2, y: y + 4, w: 32, h: 30, vivo: true });
-          totalCristaisFase += 1;
-        }
-        if (cel === "S") espinhos.push({ x: x + 4, y: y + 16, w: 28, h: 18 });
-        if (cel === "D") porta = { x, y: y - TILE, w: TILE, h: TILE * 2 };
+        if (cel === "#") paredes.push({ x, y, w: TILE, h: TILE });
+        if (cel === "O") buracos.push({ x: x + 4, y: y + 4, w: TILE - 8, h: TILE - 8 });
+        if (cel === "C") cristais.push({ x: x + 4, y: y + 4, w: 24, h: 24, vivo: true, col, row });
+        if (cel === "D") porta = { x, y, w: TILE, h: TILE };
         if (cel === "P") {
-          jogador.x = x + 6;
-          jogador.y = y + TILE - jogador.h;
+          spawn = { x: x + 6, y: y + 6 };
         }
       }
     }
-
-    jogador.vx = 0;
-    jogador.vy = 0;
-    jogador.noChao = false;
-    jogador.coyote = 0;
-    jogador.buffer = 0;
-    jogador.face = 1;
+    jogador.x = spawn.x;
+    jogador.y = spawn.y;
+    face = 1;
     cameraX = 0;
     cameraY = 0;
+    particulas = [];
     atualizarHud();
-  }
-
-  function reiniciarFase(motivo) {
-    carteira -= cristaisDaTentativa;
-    if (carteira < 0) carteira = 0;
-    carregarFase(faseIndex, true);
-    if (motivo) mostrarAviso(motivo, 1.4);
   }
 
   function recomecarJogo() {
     venceu = false;
     pausado = false;
-    upgradeComprado = false;
     tutorial = 0;
+    totalFarmado = 0;
     fimTela.hidden = true;
     pausaTela.hidden = true;
-    carregarFase(0, false);
-    mostrarAviso("Ande com os botões ou as setas.", 3);
+    montarMapa();
+    mostrarAviso("Ande com os botões, setas ou WASD.", 3);
+  }
+
+  function voltarAoInicio() {
+    jogador.x = spawn.x;
+    jogador.y = spawn.y;
+    mostrarAviso("Caiu! Voltou ao início. O total farmado continua.", 2.2);
+    beep(180, 0.16, "square", 0.04);
   }
 
   function sobrepoe(a, b) {
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   }
 
-  function resolverEixo(dx, dy) {
-    const pesAntes = jogador.y + jogador.h;
-    jogador.x += dx;
-    jogador.y += dy;
-    if (dy <= 0) return;
-    let bateuChao = false;
-    for (const bloco of solidos) {
-      const pes = jogador.y + jogador.h;
-      const cruza =
-        jogador.x + jogador.w > bloco.x + 2 &&
-        jogador.x < bloco.x + bloco.w - 2 &&
-        pes >= bloco.y &&
-        pesAntes <= bloco.y + 8;
-      if (!cruza) continue;
-      jogador.y = bloco.y - jogador.h;
-      bateuChao = true;
-    }
-    if (bateuChao) {
-      jogador.vy = 0;
-      jogador.noChao = true;
-    }
+  function bloqueado(nx, ny) {
+    const caixa = { x: nx, y: ny, w: jogador.w, h: jogador.h };
+    return paredes.some((parede) => sobrepoe(caixa, parede));
   }
 
   function criarBrilho(x, y) {
-    for (let i = 0; i < 10; i++) {
-      const ang = (Math.PI * 2 * i) / 10;
+    for (let i = 0; i < 8; i++) {
+      const ang = (Math.PI * 2 * i) / 8;
       particulas.push({
         x,
         y,
-        vx: Math.cos(ang) * 70,
-        vy: Math.sin(ang) * 70,
-        vida: 0.35,
+        vx: Math.cos(ang) * 60,
+        vy: Math.sin(ang) * 60,
+        vida: 0.32,
       });
     }
-    brilhoColeta = 0.28;
   }
 
   function coletar() {
     for (const cristal of cristais) {
-      if (!cristal.vivo) continue;
-      if (!sobrepoe(jogador, cristal)) continue;
+      if (!cristal.vivo || !sobrepoe(jogador, cristal)) continue;
       cristal.vivo = false;
-      cristaisFase += 1;
-      carteira += 1;
-      cristaisDaTentativa += 1;
+      coletados += 1;
+      totalFarmado += 1;
       criarBrilho(cristal.x + 12, cristal.y + 12);
-      somCristal();
+      beep(760, 0.08, "triangle", 0.05);
+      beep(980, 0.12, "triangle", 0.035);
       atualizarHud();
-      if (faseIndex === 0 && tutorial < 4) {
-        tutorial = 4;
-        mostrarAviso("Toque em Pulo+ para melhorar o pulo.", 2.6);
+      if (tutorial < 2) {
+        tutorial = 2;
+        mostrarAviso("Junte " + NEED + " cristais para abrir a saída.", 2.4);
       }
-      if (cristaisFase === totalCristaisFase) {
-        mostrarAviso("A porta abriu. Chegue à saída.", 2.2);
-      }
+      if (saidaAberta()) mostrarAviso("A saída abriu. Vá até a porta.", 2.2);
     }
   }
 
-  function checarPerigo() {
-    const mundoH = mapa.length * TILE;
-    if (jogador.y > mundoH + 8) {
-      reiniciarFase("Caiu! A fase recomeçou.");
-      return;
-    }
-    for (const espinho of espinhos) {
-      if (sobrepoe(jogador, espinho)) {
-        reiniciarFase("Perigo! A fase recomeçou.");
-        return;
-      }
-    }
+  function checarBuraco() {
+    if (buracos.some((buraco) => sobrepoe(jogador, buraco))) voltarAoInicio();
   }
 
   function checarPorta() {
     if (!sobrepoe(jogador, porta)) return;
-    if (cristaisFase < totalCristaisFase) {
-      mostrarAviso("Junte todos os cristais para abrir a saída.", 1.6);
+    if (!saidaAberta()) {
+      mostrarAviso("A saída abre com " + NEED + " cristais.", 1.6);
       return;
     }
-    somFase();
-    if (faseIndex + 1 < FASES.length) {
-      carregarFase(faseIndex + 1, true);
-      mostrarAviso("Fase " + (faseIndex + 1) + ". Junte os cristais e vá à saída.", 2.4);
-    } else {
-      venceu = true;
-      fimTexto.textContent = "Você venceu";
-      fimTela.hidden = false;
-      atualizarHud();
-    }
+    venceu = true;
+    fimTela.hidden = false;
+    beep(523, 0.1, "square", 0.04);
+    setTimeout(() => beep(659, 0.1, "square", 0.04), 90);
+    setTimeout(() => beep(784, 0.16, "square", 0.045), 180);
   }
 
-  function comprarUpgrade() {
-    if (upgradeComprado || carteira < UPGRADE_COST || pausado || venceu) return;
-    carteira -= UPGRADE_COST;
-    upgradeComprado = true;
-    atualizarHud();
-    mostrarAviso("Pulo melhorado.", 1.8);
-    beep(600, 0.12, "triangle", 0.045);
-  }
-
-  function passoTutorial(dt, andou, pulou) {
-    if (faseIndex !== 0 || venceu) return;
-    if (tutorial === 0 && andou) {
-      tutorial = 1;
-      mostrarAviso("Pule com Pular ou Espaço.", 2.8);
-    } else if (tutorial === 1 && pulou) {
-      tutorial = 2;
-      mostrarAviso("Colete os cristais azuis.", 2.8);
+  function eixo() {
+    let x = 0;
+    let y = 0;
+    if (keys.left || touch.left) x -= 1;
+    if (keys.right || touch.right) x += 1;
+    if (keys.up || touch.up) y -= 1;
+    if (keys.down || touch.down) y += 1;
+    if (x !== 0 && y !== 0) {
+      x *= Math.SQRT1_2;
+      y *= Math.SQRT1_2;
     }
+    return { x, y };
   }
 
   function atualizar(dt) {
@@ -353,54 +239,25 @@
       mensagemTrava -= dt;
       if (mensagemTrava <= 0) avisoEl.textContent = "";
     }
-    if (brilhoColeta > 0) brilhoColeta -= dt;
 
-    const esquerda = keys.left || touch.left;
-    const direita = keys.right || touch.right;
-    const pediuPulo = keys.jump || touch.jump;
-    jogador.vx = 0;
-    if (esquerda) {
-      jogador.vx = -MOVE_SPEED;
-      jogador.face = -1;
+    const dir = eixo();
+    andando = dir.x !== 0 || dir.y !== 0;
+    if (dir.x < 0) face = -1;
+    if (dir.x > 0) face = 1;
+
+    const nx = jogador.x + dir.x * SPEED * dt;
+    const ny = jogador.y + dir.y * SPEED * dt;
+    if (!bloqueado(nx, jogador.y)) jogador.x = nx;
+    if (!bloqueado(jogador.x, ny)) jogador.y = ny;
+
+    if (andando && tutorial === 0) {
+      tutorial = 1;
+      mostrarAviso("Colete os cristais azuis espalhados.", 2.4);
     }
-    if (direita) {
-      jogador.vx = MOVE_SPEED;
-      jogador.face = 1;
-    }
-
-    if (jogador.noChao) jogador.coyote = COYOTE;
-    else jogador.coyote = Math.max(0, jogador.coyote - dt);
-
-    if (pediuPulo) jogador.buffer = JUMP_BUFFER;
-    else jogador.buffer = Math.max(0, jogador.buffer - dt);
-
-    let pulou = false;
-    if (jogador.buffer > 0 && jogador.coyote > 0) {
-      jogador.vy = -(upgradeComprado ? JUMP_SPEED_UP : JUMP_SPEED);
-      jogador.noChao = false;
-      jogador.coyote = 0;
-      jogador.buffer = 0;
-      pulou = true;
-      somPulo();
-    }
-
-    jogador.vy += GRAVITY * dt;
-    if (jogador.vy > 980) jogador.vy = 980;
-
-    jogador.noChao = false;
-    resolverEixo(jogador.vx * dt, 0);
-    resolverEixo(0, jogador.vy * dt);
-
-    const mundoW = mapa[0].length * TILE;
-    if (jogador.x < 0) jogador.x = 0;
-    if (jogador.x + jogador.w > mundoW) jogador.x = mundoW - jogador.w;
 
     coletar();
-    checarPerigo();
-    if (!pausado && !venceu) checarPorta();
-
-    jogador.anim += dt;
-    passoTutorial(dt, esquerda || direita, pulou);
+    checarBuraco();
+    if (!venceu) checarPorta();
 
     for (const p of particulas) {
       p.vida -= dt;
@@ -409,102 +266,73 @@
     }
     particulas = particulas.filter((p) => p.vida > 0);
 
-    const mundoH = mapa.length * TILE;
-    const alvoX = jogador.x + jogador.w / 2 - VIEW_W / 2;
-    const alvoY = jogador.y + jogador.h / 2 - VIEW_H * 0.62;
-    cameraX = Math.max(0, Math.min(alvoX, Math.max(0, mundoW - VIEW_W)));
-    cameraY = Math.max(0, Math.min(alvoY, Math.max(0, mundoH - VIEW_H)));
+    const mundoW = MAPA[0].length * TILE;
+    const mundoH = MAPA.length * TILE;
+    cameraX = Math.max(0, Math.min(jogador.x + jogador.w / 2 - VIEW_W / 2, mundoW - VIEW_W));
+    cameraY = Math.max(0, Math.min(jogador.y + jogador.h / 2 - VIEW_H / 2, mundoH - VIEW_H));
   }
 
-  function desenharTile(nome, x, y, w, h) {
+  function desenharTile(nome, x, y) {
     const img = imagens[nome];
     if (!img) return;
-    ctx.drawImage(img, Math.round(x - cameraX), Math.round(y - cameraY), w, h);
-  }
-
-  function poseAtual() {
-    if (!jogador.noChao && jogador.vy < 0) return "jump";
-    if (!jogador.noChao) return "fall";
-    if (Math.abs(jogador.vx) > 1) {
-      return Math.floor(jogador.anim * 8) % 2 === 0 ? "walk1" : "walk2";
-    }
-    return Math.floor(tempo * 2) % 2 === 0 ? "idle" : "stand";
+    ctx.drawImage(img, Math.round(x - cameraX), Math.round(y - cameraY), TILE, TILE);
   }
 
   function desenhar() {
     ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = "#4ec4f0";
+    ctx.fillStyle = "#2a1814";
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
-    const fundo = imagens.fundo;
-    if (fundo) {
-      for (let y = 0; y < VIEW_H; y += 48) {
-        for (let x = -((cameraX * 0.3) % 48); x < VIEW_W; x += 48) {
-          ctx.globalAlpha = 0.35;
-          ctx.drawImage(fundo, x, y - ((cameraY * 0.2) % 48), 48, 48);
-          ctx.globalAlpha = 1;
-        }
-      }
-    }
+    const col0 = Math.max(0, Math.floor(cameraX / TILE) - 1);
+    const row0 = Math.max(0, Math.floor(cameraY / TILE) - 1);
+    const col1 = Math.min(MAPA[0].length - 1, Math.ceil((cameraX + VIEW_W) / TILE) + 1);
+    const row1 = Math.min(MAPA.length - 1, Math.ceil((cameraY + VIEW_H) / TILE) + 1);
 
-    for (let row = 0; row < mapa.length; row++) {
-      for (let col = 0; col < mapa[row].length; col++) {
-        if (mapa[row][col] !== "#") continue;
-        const acima = tileEm(col, row - 1) !== "#";
-        const esquerda = tileEm(col - 1, row) !== "#";
-        const direita = tileEm(col + 1, row) !== "#";
-        let nome = "chao";
-        if (acima && esquerda) nome = "topoEsq";
-        else if (acima && direita) nome = "topoDir";
-        else if (acima) nome = "topo";
-        else if (esquerda) nome = "ladoEsq";
-        else if (direita) nome = "ladoDir";
-        desenharTile(nome, col * TILE, row * TILE, TILE, TILE);
+    for (let row = row0; row <= row1; row++) {
+      for (let col = col0; col <= col1; col++) {
+        const cel = MAPA[row][col];
+        const x = col * TILE;
+        const y = row * TILE;
+        if (cel === "#") desenharTile("parede", x, y);
+        else desenharTile((col + row) % 2 === 0 ? "chao" : "chao2", x, y);
+        if (cel === "O") desenharTile("buraco", x, y);
+        if (cel === "D") desenharTile(saidaAberta() ? "portaAberta" : "porta", x, y);
       }
     }
 
     for (const cristal of cristais) {
       if (!cristal.vivo) continue;
-      const bob = Math.sin(tempo * 4 + cristal.x) * 2;
-      desenharTile("cristal", cristal.x - 6, cristal.y - 6 + bob, TILE, TILE);
-    }
-
-    for (const espinho of espinhos) {
-      desenharTile("espinho", espinho.x - 4, espinho.y - 16, TILE, TILE);
-    }
-
-    const portaAberta = cristaisFase >= totalCristaisFase;
-    ctx.globalAlpha = portaAberta ? 1 : 0.55;
-    desenharTile("porta", porta.x, porta.y + TILE, TILE, TILE);
-    ctx.globalAlpha = 1;
-    if (portaAberta) {
-      ctx.fillStyle = "rgba(255, 236, 140, 0.9)";
-      ctx.fillRect(porta.x - cameraX + 14, porta.y - cameraY + 8, 8, 8);
-    }
-
-    const pose = imagens[poseAtual()];
-    if (pose) {
-      const altura = 52;
-      const largura = Math.round((pose.width / pose.height) * altura);
-      const dx = Math.round(jogador.x + jogador.w / 2 - largura / 2 - cameraX);
-      const dy = Math.round(jogador.y + jogador.h - altura - cameraY);
-      ctx.save();
-      if (brilhoColeta > 0) {
-        ctx.shadowColor = "#fff4a8";
-        ctx.shadowBlur = 16;
+      const bob = Math.sin(tempo * 4 + cristal.col) * 2;
+      const img = imagens.cristal;
+      if (img) {
+        ctx.drawImage(
+          img,
+          Math.round(cristal.x - 4 - cameraX),
+          Math.round(cristal.y - 4 + bob - cameraY),
+          TILE,
+          TILE,
+        );
       }
-      if (jogador.face < 0) {
-        ctx.translate(dx + largura, dy);
+    }
+
+    const heroi = imagens.heroi;
+    if (heroi) {
+      const bob = andando ? Math.sin(tempo * 12) * 1.5 : 0;
+      const dx = Math.round(jogador.x - 6 - cameraX);
+      const dy = Math.round(jogador.y - 8 + bob - cameraY);
+      ctx.save();
+      if (face < 0) {
+        ctx.translate(dx + TILE, dy);
         ctx.scale(-1, 1);
-        ctx.drawImage(pose, 0, 0, largura, altura);
+        ctx.drawImage(heroi, 0, 0, TILE, TILE);
       } else {
-        ctx.drawImage(pose, dx, dy, largura, altura);
+        ctx.drawImage(heroi, dx, dy, TILE, TILE);
       }
       ctx.restore();
     }
 
     for (const p of particulas) {
-      ctx.fillStyle = p.vida > 0.18 ? "#fff6b0" : "#7ee7ff";
+      ctx.fillStyle = p.vida > 0.16 ? "#fff6b0" : "#7ee7ff";
       ctx.fillRect(Math.round(p.x - cameraX), Math.round(p.y - cameraY), 3, 3);
     }
   }
@@ -536,9 +364,15 @@
 
   function ajustarCanvas() {
     const palco = document.getElementById("palco");
-    const escala = Math.min(palco.clientWidth / VIEW_W, palco.clientHeight / VIEW_H);
-    const largura = Math.floor(VIEW_W * escala);
-    const altura = Math.floor(VIEW_H * escala);
+    const mundoW = MAPA[0].length * TILE;
+    const mundoH = MAPA.length * TILE;
+    const escala = palco.clientWidth >= 700 ? 2 : 1;
+    VIEW_W = Math.max(240, Math.min(mundoW - TILE * 2, Math.floor(palco.clientWidth / escala)));
+    VIEW_H = Math.max(240, Math.min(mundoH - TILE * 2, Math.floor(palco.clientHeight / escala)));
+    canvas.width = VIEW_W;
+    canvas.height = VIEW_H;
+    const largura = VIEW_W * escala;
+    const altura = VIEW_H * escala;
     canvas.style.width = largura + "px";
     canvas.style.height = altura + "px";
     canvas.style.position = "absolute";
@@ -546,12 +380,31 @@
     canvas.style.top = Math.floor((palco.clientHeight - altura) / 2) + "px";
   }
 
+  function tecla(ev, ligada) {
+    const mapa = {
+      ArrowUp: "up",
+      ArrowDown: "down",
+      ArrowLeft: "left",
+      ArrowRight: "right",
+      w: "up",
+      W: "up",
+      s: "down",
+      S: "down",
+      a: "left",
+      A: "left",
+      d: "right",
+      D: "right",
+    };
+    const campo = mapa[ev.key];
+    if (!campo) return false;
+    ev.preventDefault();
+    keys[campo] = ligada;
+    return true;
+  }
+
   window.addEventListener("keydown", (ev) => {
-    if (["ArrowLeft", "ArrowRight", "ArrowUp", " ", "Spacebar"].includes(ev.key)) ev.preventDefault();
     acordarAudio();
-    if (ev.key === "ArrowLeft") keys.left = true;
-    if (ev.key === "ArrowRight") keys.right = true;
-    if (ev.key === " " || ev.key === "ArrowUp") keys.jump = true;
+    tecla(ev, true);
     if (ev.key === "Escape" || ev.key === "p" || ev.key === "P") {
       if (!venceu) {
         pausado = !pausado;
@@ -559,22 +412,14 @@
       }
     }
   });
+  window.addEventListener("keyup", (ev) => tecla(ev, false));
 
-  window.addEventListener("keyup", (ev) => {
-    if (ev.key === "ArrowLeft") keys.left = false;
-    if (ev.key === "ArrowRight") keys.right = false;
-    if (ev.key === " " || ev.key === "ArrowUp") keys.jump = false;
-  });
-
+  ligarBotao("cima", "up");
+  ligarBotao("baixo", "down");
   ligarBotao("esq", "left");
   ligarBotao("dir", "right");
-  ligarBotao("pular", "jump");
 
-  upgradeBtn.addEventListener("click", () => {
-    acordarAudio();
-    comprarUpgrade();
-  });
-  pausaBtn.addEventListener("click", () => {
+  document.getElementById("pausa").addEventListener("click", () => {
     if (venceu) return;
     pausado = true;
     pausaTela.hidden = false;
@@ -585,49 +430,37 @@
   });
   document.getElementById("recomecar").addEventListener("click", recomecarJogo);
   document.getElementById("recomecar-fim").addEventListener("click", recomecarJogo);
-
   window.addEventListener("resize", ajustarCanvas);
 
   window.jogoEstado = () => ({
-    fase: faseIndex + 1,
-    cristaisFase,
-    totalCristaisFase,
-    carteira,
-    upgradeComprado,
-    pausado,
-    venceu,
     x: jogador.x,
     y: jogador.y,
-    noChao: jogador.noChao,
-    vy: jogador.vy,
+    cameraX,
+    cameraY,
+    coletados,
+    totalFarmado,
+    preciso: NEED,
+    saidaAberta: saidaAberta(),
+    pausado,
+    venceu,
     aviso: avisoEl.textContent,
+    mapaLargura: MAPA[0].length * TILE,
+    mapaAltura: MAPA.length * TILE,
+    vistaLargura: VIEW_W,
+    vistaAltura: VIEW_H,
   });
 
   Promise.all([
-    carregar("topoEsq", "assets/tiles/tile_0000.png"),
-    carregar("topo", "assets/tiles/tile_0001.png"),
-    carregar("topoDir", "assets/tiles/tile_0002.png"),
-    carregar("ladoEsq", "assets/tiles/tile_0020.png"),
-    carregar("chao", "assets/tiles/tile_0021.png"),
-    carregar("ladoDir", "assets/tiles/tile_0022.png"),
-    carregar("cristal", "assets/tiles/tile_0067.png"),
-    carregar("espinho", "assets/tiles/tile_0068.png"),
-    carregar("porta", "assets/tiles/tile_0130.png"),
-    carregar("fundo", "assets/tiles/fundo.png"),
-    carregar("idle", "assets/personagem/idle.png"),
-    carregar("stand", "assets/personagem/stand.png"),
-    carregar("walk1", "assets/personagem/walk1.png"),
-    carregar("walk2", "assets/personagem/walk2.png"),
-    carregar("jump", "assets/personagem/jump.png"),
-    carregar("fall", "assets/personagem/fall.png"),
+    carregar("parede", "assets/tiles/tile_0040.png"),
+    carregar("chao", "assets/tiles/tile_0048.png"),
+    carregar("chao2", "assets/tiles/tile_0049.png"),
+    carregar("buraco", "assets/tiles/tile_0009.png"),
+    carregar("porta", "assets/tiles/tile_0045.png"),
+    carregar("portaAberta", "assets/tiles/tile_0046.png"),
+    carregar("cristal", "assets/tiles/tile_0032.png"),
+    carregar("heroi", "assets/tiles/tile_0085.png"),
   ])
     .then(() => {
-      for (const fase of FASES) {
-        const largura = fase[0].length;
-        if (fase.some((linha) => linha.length !== largura)) {
-          throw new Error("Fase com largura irregular");
-        }
-      }
       ajustarCanvas();
       recomecarJogo();
       requestAnimationFrame(loop);

@@ -4,46 +4,27 @@ Os arquivos abaixo foram copiados do repositório público
 https://github.com/zuujis-cc0/opengameart-kenney-2d-art
 (commit `bd6afa5afcddfdf5b9ab147dec172a6dbe2ea265`, branch `main`).
 
-Antes da cópia, o arquivo de licença dentro de cada pacote foi conferido.
-Os dois pacotes declaram Creative Commons Zero, CC0 1.0:
+Antes da cópia, o arquivo de licença do pacote foi conferido.
+`tiny-dungeon/kenney_tinydungeon/License.txt` declara Creative Commons Zero, CC0 1.0.
 
-- `pixel-platformer-0/kenney_pixel-platformer/License.txt`
-- `platformer-characters-1-5-characters/kenney_platformerCharacters/License.txt`
+A cópia da licença está em `jogo/assets/licencas/kenney_tinydungeon-License.txt`.
 
-Cópias dessas licenças estão em `jogo/assets/licencas/`.
+Crédito opcional pedido pelo pacote: Kenney (www.kenney.nl).
 
-Crédito opcional pedido pelos pacotes: Kenney (www.kenney.nl).
+## Pacote tiny-dungeon/kenney_tinydungeon
 
-## Pacote pixel-platformer-0/kenney_pixel-platformer
-
-Uso: plataformas, cristal, espinhos, porta e fundo.
+Uso: mapa visto de cima, chão, parede, buraco, cristal, porta e explorador.
 
 | Arquivo no jogo | Origem no pacote |
 | --- | --- |
-| `assets/tiles/tile_0000.png` | `Tiles/tile_0000.png` |
-| `assets/tiles/tile_0001.png` | `Tiles/tile_0001.png` |
-| `assets/tiles/tile_0002.png` | `Tiles/tile_0002.png` |
-| `assets/tiles/tile_0020.png` | `Tiles/tile_0020.png` |
-| `assets/tiles/tile_0021.png` | `Tiles/tile_0021.png` |
-| `assets/tiles/tile_0022.png` | `Tiles/tile_0022.png` |
-| `assets/tiles/tile_0067.png` | `Tiles/tile_0067.png` |
-| `assets/tiles/tile_0068.png` | `Tiles/tile_0068.png` |
-| `assets/tiles/tile_0130.png` | `Tiles/tile_0130.png` |
-| `assets/tiles/fundo.png` | `Tiles/Backgrounds/tile_0016.png` |
-| `assets/licencas/kenney_pixel-platformer-License.txt` | `License.txt` |
+| `assets/tiles/tile_0009.png` | `Tiles/tile_0009.png` |
+| `assets/tiles/tile_0032.png` | `Tiles/tile_0032.png` |
+| `assets/tiles/tile_0040.png` | `Tiles/tile_0040.png` |
+| `assets/tiles/tile_0045.png` | `Tiles/tile_0045.png` |
+| `assets/tiles/tile_0046.png` | `Tiles/tile_0046.png` |
+| `assets/tiles/tile_0048.png` | `Tiles/tile_0048.png` |
+| `assets/tiles/tile_0049.png` | `Tiles/tile_0049.png` |
+| `assets/tiles/tile_0085.png` | `Tiles/tile_0085.png` |
+| `assets/licencas/kenney_tinydungeon-License.txt` | `License.txt` |
 
-## Pacote platformer-characters-1-5-characters/kenney_platformerCharacters
-
-Uso: personagem animado (parado, andar, pular e cair).
-
-| Arquivo no jogo | Origem no pacote |
-| --- | --- |
-| `assets/personagem/idle.png` | `PNG/Adventurer/Poses/adventurer_idle.png` |
-| `assets/personagem/stand.png` | `PNG/Adventurer/Poses/adventurer_stand.png` |
-| `assets/personagem/walk1.png` | `PNG/Adventurer/Poses/adventurer_walk1.png` |
-| `assets/personagem/walk2.png` | `PNG/Adventurer/Poses/adventurer_walk2.png` |
-| `assets/personagem/jump.png` | `PNG/Adventurer/Poses/adventurer_jump.png` |
-| `assets/personagem/fall.png` | `PNG/Adventurer/Poses/adventurer_fall.png` |
-| `assets/licencas/kenney_platformerCharacters-License.txt` | `License.txt` |
-
-Os efeitos de pular, coletar cristal e passar de fase são tons gerados no próprio jogo. Não há arquivo de música.
+Os efeitos de coletar cristal, cair e abrir a saída são tons gerados no próprio jogo. Não há arquivo de música.
