@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="icon" href="data:," />
+    <title>Cristais da saída</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="jogo">
+      <header id="hud">
+        <p id="fase">Fase 1</p>
+        <p id="cristais-fase">Cristais 0/0</p>
+        <p id="cristais-total">Total 0</p>
+        <button type="button" id="upgrade" hidden>Pulo+</button>
+        <button type="button" id="pausa">Pausa</button>
+      </header>
+
+      <div id="palco">
+        <canvas id="tela" width="360" height="420" aria-label="Área do jogo"></canvas>
+        <p id="aviso" role="status"></p>
+        <div id="pausa-tela" hidden>
+          <p>Pausado</p>
+          <button type="button" id="continuar">Continuar</button>
+          <button type="button" id="recomecar">Recomeçar</button>
+        </div>
+        <div id="fim-tela" hidden>
+          <p id="fim-texto">Você venceu</p>
+          <button type="button" id="recomecar-fim">Recomeçar</button>
+        </div>
+      </div>
+
+      <div id="controles">
+        <button type="button" id="esq" aria-label="Andar para a esquerda">◀</button>
+        <button type="button" id="dir" aria-label="Andar para a direita">▶</button>
+        <button type="button" id="pular">Pular</button>
+      </div>
+    </div>
+    <script src="game.js"></script>
+  </body>
+</html>
